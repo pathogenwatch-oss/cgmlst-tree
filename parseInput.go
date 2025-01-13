@@ -2,29 +2,45 @@ package main
 
 import (
 	"github.com/goccy/go-json"
+	"golang.org/x/exp/maps"
 	"io"
 	"sync"
 )
 
 type CgmlstSt = string
 
+type GenomeRecord struct {
+	Id string
+	ST CgmlstSt
+}
+
 type Request struct {
-	STs       []CgmlstSt
-	Threshold int
+	StLinks map[string][]string
+}
+
+type RawRequest struct {
+	Genomes []GenomeRecord
+}
+
+func (r RawRequest) asRequest() Request {
+	request := Request{make(map[string][]string)}
+	for _, v := range r.Genomes {
+		if request.StLinks[v.ST] == nil {
+			request.StLinks[v.ST] = []string{}
+		}
+		request.StLinks[v.ST] = append(request.StLinks[v.ST], v.Id)
+	}
+	return request
 }
 
 type Cache struct {
-	Edges     map[int][][2]int
-	Pi        []int
-	Lambda    []int
-	Sts       []string
-	Threshold int
-	nEdges    int
+	Edges map[int][][2]int
+	STs   []CgmlstSt
 	sync.RWMutex
 }
 
 func NewCache() *Cache {
-	c := Cache{Edges: make(map[int][][2]int), nEdges: 0}
+	c := Cache{Edges: make(map[int][][2]int), STs: make([]CgmlstSt, 0, 5000)}
 	return &c
 }
 
@@ -43,20 +59,24 @@ func indexProfile(profile *Profile, index *Indexer, progress chan ProgressEvent)
 
 func parse(r io.Reader, progress chan ProgressEvent) (request Request, cache Cache, index *ProfilesMap, err error) {
 	err = nil
+	rawRequest := RawRequest{}
 	decoder := json.NewDecoder(r)
-	if requestErr := decoder.Decode(&request); requestErr != nil {
+	if requestErr := decoder.Decode(&rawRequest); requestErr != nil {
 		err = requestErr
 		return
 	}
 
-	progress <- ProgressEvent{PROFILES_EXPECTED, len(request.STs)}
+	request = rawRequest.asRequest()
+
+	requestSTs := maps.Keys(request.StLinks)
+	progress <- ProgressEvent{PROFILES_EXPECTED, len(requestSTs)}
 
 	if cacheErr := decoder.Decode(&cache); cacheErr != nil {
 		err = cacheErr
 		return
 	}
 
-	var indexer = NewIndexer(request.STs)
+	var indexer = NewIndexer(requestSTs)
 
 	for {
 		var profile Profile

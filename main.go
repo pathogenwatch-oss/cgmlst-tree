@@ -35,12 +35,12 @@ func main() {
 	_main(stdinReader, os.Stdout)
 }
 
-func _main(r io.Reader, w io.Writer) ([]CgmlstSt, Clusters, []int) {
+func _main(r io.Reader, w io.Writer) ([]CgmlstSt, []int) {
 	log.SetFlags(log.Lmicroseconds)
 	enc := json.NewEncoder(w)
 	progressIn, progressOut := NewProgressWorker()
 	defer func() { progressIn <- ProgressEvent{EXIT, 0} }()
-	results := make(chan ClusterOutput, 100)
+	results := make(chan ScoreCacheOutput, 100)
 
 	done := make(chan bool)
 	go func() {
@@ -95,34 +95,31 @@ func _main(r io.Reader, w io.Writer) ([]CgmlstSt, Clusters, []int) {
 	}
 	log.Printf("%d scores remaining\n", scores.Todo())
 
-	progressIn <- ProgressEvent{CLUSTERING_STARTED, 0}
-
 	var distances *[]int
 	if distances, err = scores.Distances(); err != nil {
 		panic(err)
 	}
-	nItems := len(scores.STs)
 
-	var clusters Clusters
-	if scores.canReuseCache {
-		clusters, err = ClusterFromCache(*distances, nItems, &cache)
-		if err != nil {
-			panic(err)
-		}
-	} else {
-		clusters, err = ClusterFromScratch(*distances, nItems)
-		if err != nil {
-			panic(err)
-		}
+	matrixFile, matrixErr := os.Create("matrix.txt")
+	nameFile, nameErr := os.Create("names.txt")
+	if matrixErr != nil {
+		panic(matrixFile)
+	}
+	if nameErr != nil {
+		panic(nameErr)
+	}
+	// Write matrix & scorecache to file
+	if err := writeSymmetrical(distances, scores.STs, request.StLinks, matrixFile, nameFile); err != nil {
+		panic(err)
 	}
 
-	progressIn <- ProgressEvent{RESULTS_TO_SAVE, request.Threshold + 1}
-	for c := range clusters.Format(request.Threshold, *distances, scores.STs) {
-		results <- c
-		progressIn <- ProgressEvent{SAVED_RESULT, 1}
-	}
+	//progressIn <- ProgressEvent{RESULTS_TO_SAVE, int(index.schemeSize) + 1}
+	//for c := range scores.formatAsCache(int(index.schemeSize)) {
+	//	results <- c
+	//	progressIn <- ProgressEvent{SAVED_RESULT, 1}
+	//}
 
 	close(results)
 	<-done
-	return scores.STs, clusters, *distances
+	return scores.STs, *distances
 }

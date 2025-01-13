@@ -104,8 +104,8 @@ package main
 //	}
 //
 //	expectedStrings := []string{"a", "b", "c", "d"}
-//	if !reflect.DeepEqual(cache.Sts, expectedStrings) {
-//		t.Fatalf("Expected %v, got %v", expectedStrings, cache.Sts)
+//	if !reflect.DeepEqual(cache.Genomes, expectedStrings) {
+//		t.Fatalf("Expected %v, got %v", expectedStrings, cache.Genomes)
 //	}
 //
 //	if cache.Threshold != 5 {

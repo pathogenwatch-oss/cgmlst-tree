@@ -4,7 +4,10 @@ import (
 	"errors"
 	"fmt"
 	"github.com/RoaringBitmap/gocroaring"
+	"math"
 )
+
+const AlmostInf = math.MaxInt32
 
 type BitProfiles struct {
 	Genes   *BitArray
@@ -48,9 +51,9 @@ func (t *Tokeniser) Get(key AlleleKey) uint32 {
 }
 
 type ProfilesMap struct {
-	lookup     map[CgmlstSt]int
-	indices    []BitProfiles
-	schemeSize uint32
+	lookup      map[CgmlstSt]int
+	bitProfiles []BitProfiles
+	schemeSize  uint32
 }
 
 type Indexer struct {
@@ -69,9 +72,9 @@ func NewIndexer(STs []CgmlstSt) (i *Indexer) {
 		geneTokens:   NewTokeniser(),
 		alleleTokens: NewTokeniser(),
 		index: &ProfilesMap{
-			indices:    make([]BitProfiles, nSts),
-			lookup:     lookup,
-			schemeSize: ALMOST_INF,
+			bitProfiles: make([]BitProfiles, nSts),
+			lookup:      lookup,
+			schemeSize:  AlmostInf,
 		},
 	}
 }
@@ -87,7 +90,7 @@ func (i *Indexer) Index(profile *Profile) (bool, error) {
 	if offset, ok = i.index.lookup[profile.ST]; !ok {
 		return false, errors.New("Missing ST during indexing")
 	}
-	index = &i.index.indices[offset]
+	index = &i.index.bitProfiles[offset]
 	if index.Ready {
 		return true, nil
 	}
@@ -119,7 +122,7 @@ func (i *Indexer) Index(profile *Profile) (bool, error) {
 
 func (i *ProfilesMap) Complete() error {
 	for st, idx := range i.lookup {
-		if !i.indices[idx].Ready {
+		if !i.bitProfiles[idx].Ready {
 			return fmt.Errorf("didn't see a profile for ST '%s'", st)
 		}
 	}

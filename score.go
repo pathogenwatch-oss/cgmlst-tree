@@ -2,6 +2,8 @@ package main
 
 import (
 	"fmt"
+	"golang.org/x/exp/maps"
+
 	"runtime"
 	"sync"
 	"sync/atomic"
@@ -15,11 +17,11 @@ type Comparer struct {
 }
 
 func (c *Comparer) compare(stA int, stB int) int {
-	profileA := c.profilesMap.indices[stA]
-	profileB := c.profilesMap.indices[stB]
+	profileA := c.profilesMap.bitProfiles[stA]
+	profileB := c.profilesMap.bitProfiles[stB]
 	geneCount := CompareBits(profileA.Genes, profileB.Genes)
 	if geneCount < c.minMatchingGenes {
-		return ALMOST_INF
+		return AlmostInf
 	}
 	alleleCount := int(profileA.Alleles.AndCardinality(profileB.Alleles))
 	return geneCount - alleleCount
@@ -61,6 +63,11 @@ type ScoresStore struct {
 	cacheSize     int
 }
 
+type ScoreCacheOutput struct {
+	Edges map[int][][2]int `json:"edges"`
+	Sts   []string         `json:"STs"`
+}
+
 func (s *ScoresStore) Done() int {
 	return len(s.scores) - int(s.Todo())
 }
@@ -68,19 +75,19 @@ func (s *ScoresStore) Done() int {
 // Orders the STs by cache (retaining the order in the cache) first and then other STs in the request.
 // The location of the ST links to `cacheToScoresMap`.
 func sortSts(requestSts []CgmlstSt, cache *Cache, profiles *ProfilesMap) (canReuseCache bool, STs []CgmlstSt, cacheToScoresMap []int, cacheSize int) {
-	if len(cache.Sts) == 0 {
+	if len(cache.STs) == 0 {
 		canReuseCache = false
 	} else {
 		canReuseCache = true
 	}
 
 	STs = make([]CgmlstSt, len(requestSts))
-	cacheToScoresMap = make([]int, len(cache.Sts)) // Allows to populate the cache scores later.
+	cacheToScoresMap = make([]int, len(cache.STs)) // Allows to populate the cache scores later.
 
 	seenSTs := make(map[CgmlstSt]int)
 
 	var scoresIdx int
-	for cacheIdx, st := range cache.Sts {
+	for cacheIdx, st := range cache.STs {
 		if previousIdx, seen := seenSTs[st]; seen {
 			// duplicate ST in cache is not good
 			canReuseCache = false
@@ -113,11 +120,35 @@ func sortSts(requestSts []CgmlstSt, cache *Cache, profiles *ProfilesMap) (canReu
 	return
 }
 
+func (s *ScoresStore) formatAsCache(threshold int) (output chan ScoreCacheOutput) {
+	output = make(chan ScoreCacheOutput, 5)
+	go func() {
+		defer close(output)
+		for t := 0; t <= threshold; t++ {
+			edges := map[int][][2]int{}
+			atThreshold := make([][2]int, 0, 100)
+			idx := 0
+			for i := 1; i < len(s.STs); i++ {
+				for j := 0; j < i; j++ {
+					if s.scores[idx] == t {
+						atThreshold = append(atThreshold, [2]int{j, i})
+					}
+					idx++
+				}
+			}
+			edges[t] = atThreshold
+			output <- ScoreCacheOutput{edges, []string{}}
+		}
+		output <- ScoreCacheOutput{map[int][][2]int{}, s.STs}
+	}()
+	return output
+}
+
 func NewScores(request Request, cache *Cache, profiles *ProfilesMap) (s ScoresStore, err error) {
 
 	//fmt.Println("STs in cache: ", len(cache.Sts))
 	var cacheToScoresMap []int
-	s.canReuseCache, s.STs, cacheToScoresMap, s.cacheSize = sortSts(request.STs, cache, profiles)
+	s.canReuseCache, s.STs, cacheToScoresMap, s.cacheSize = sortSts(maps.Keys(request.StLinks), cache, profiles)
 	nSTs := len(s.STs)
 	s.scores = make([]int, nSTs*(nSTs-1)/2)
 
@@ -140,7 +171,7 @@ func NewScores(request Request, cache *Cache, profiles *ProfilesMap) (s ScoresSt
 		}
 	}
 
-	if err = s.UpdateFromCache(request.Threshold, cache, cacheToScoresMap); err != nil {
+	if err = s.UpdateFromCache(int(profiles.schemeSize), cache, cacheToScoresMap); err != nil {
 		return
 	}
 
@@ -203,26 +234,24 @@ func (s *ScoresStore) UpdateFromCache(threshold int, c *Cache, cacheToScoresMap 
 		nStsReusedFromCache  int
 	)
 
-	if c.Threshold >= threshold {
-		for aInCache, aInScores := range cacheToScoresMap {
-			if aInScores < 0 {
-				continue
-			} else if aInScores > nStsReusedFromCache {
-				nStsReusedFromCache = aInScores
-			}
-			for _, bInScores := range cacheToScoresMap[:aInCache] {
-				if bInScores >= 0 {
-					if aInScores == bInScores {
-						continue
-					}
-					// TODO: we can make this a little faster using s.SetIdx
-					// and we know that the cached scores are always
-					// in a continuous block at the beginning of the
-					// output.
-					err = s.Set(aInScores, bInScores, ALMOST_INF)
-					if err != nil {
-						return err
-					}
+	for aInCache, aInScores := range cacheToScoresMap {
+		if aInScores < 0 {
+			continue
+		} else if aInScores > nStsReusedFromCache {
+			nStsReusedFromCache = aInScores
+		}
+		for _, bInScores := range cacheToScoresMap[:aInCache] {
+			if bInScores >= 0 {
+				if aInScores == bInScores {
+					continue
+				}
+				// TODO: we can make this a little faster using s.SetIdx
+				// and we know that the cached scores are always
+				// in a continuous block at the beginning of the
+				// output.
+				err = s.Set(aInScores, bInScores, AlmostInf)
+				if err != nil {
+					return err
 				}
 			}
 		}
@@ -251,10 +280,8 @@ func (s *ScoresStore) UpdateFromCache(threshold int, c *Cache, cacheToScoresMap 
 		}
 	}
 
-	if c.Threshold >= threshold {
-		nCached := (nStsReusedFromCache * (nStsReusedFromCache - 1)) / 2
-		s.todo = int32(len(s.scores) - nCached)
-	}
+	nCached := (nStsReusedFromCache * (nStsReusedFromCache - 1)) / 2
+	s.todo = int32(len(s.scores) - nCached)
 
 	return
 }

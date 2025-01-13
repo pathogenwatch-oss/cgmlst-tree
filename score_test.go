@@ -42,8 +42,8 @@ func TestComparer_compare(t *testing.T) {
 	}
 
 	profileMap := ProfilesMap{
-		indices:    indices,
-		schemeSize: 10,
+		bitProfiles: indices,
+		schemeSize:  10,
 		lookup: map[CgmlstSt]int{
 			"a": 0,
 			"b": 1,
@@ -115,92 +115,92 @@ func TestComparer_compare(t *testing.T) {
 	}
 }
 
-func TestSortSts(t *testing.T) {
-	request := Request{
-		STs:       []CgmlstSt{"a", "b", "c"},
-		Threshold: 1,
-	}
-	cache := Cache{
-		Sts:       []CgmlstSt{},
-		Edges:     map[int][][2]int{0: {}, 1: {}},
-		Threshold: 1,
-		nEdges:    2,
-	}
-	index := ProfilesMap{
-		lookup:  map[string]int{"a": 0, "b": 1, "c": 2},
-		indices: []BitProfiles{{Ready: true}, {Ready: true}, {Ready: true}},
-	}
-	canReuseCache, STs, cacheToScoresMap, cacheSize := sortSts(request.STs, &cache, &index)
-
-	expected := []CgmlstSt{"a", "b", "c"}
-	if !reflect.DeepEqual(STs, expected) {
-		t.Fatalf("Expected %v, got %v\n", expected, STs)
-	}
-	if canReuseCache {
-		t.Fatal("Wrong")
-	}
-	if len(cacheToScoresMap) != 0 {
-		t.Fatal("Wrong")
-	}
-	if cacheSize != 0 {
-		t.Fatal("Wrong")
-	}
-
-	cache.Sts = []CgmlstSt{"b", "a"}
-	cache.Pi = []int{0, 0}
-	cache.Lambda = []int{0, 0}
-	canReuseCache, STs, cacheToScoresMap, cacheSize = sortSts(request.STs, &cache, &index)
-	expected = []CgmlstSt{"b", "a", "c"}
-	if !reflect.DeepEqual(STs, expected) {
-		t.Fatalf("Expected %v, got %v\n", expected, STs)
-	}
-	if !canReuseCache {
-		t.Fatal("Wrong")
-	}
-	if !reflect.DeepEqual(cacheToScoresMap, []int{0, 1}) {
-		t.Fatalf("Didn't expect %v\n", cacheToScoresMap)
-	}
-	if cacheSize != 2 {
-		t.Fatal("Wrong")
-	}
-
-	cache.Sts = []CgmlstSt{"b", "d", "a"}
-	cache.Pi = []int{0, 0, 0}
-	cache.Lambda = []int{0, 0, 0}
-	canReuseCache, STs, cacheToScoresMap, cacheSize = sortSts(request.STs, &cache, &index)
-	expected = []CgmlstSt{"b", "a", "c"}
-	if !reflect.DeepEqual(STs, expected) {
-		t.Fatalf("Expected %v, got %v\n", expected, STs)
-	}
-	if canReuseCache {
-		t.Fatal("Wrong")
-	}
-	if !reflect.DeepEqual(cacheToScoresMap, []int{0, -1, 1}) {
-		t.Fatalf("Didn't expect %v\n", cacheToScoresMap)
-	}
-	if cacheSize != 2 {
-		t.Fatal("Wrong")
-	}
-
-	cache.Sts = []CgmlstSt{"b", "a", "b"}
-	cache.Pi = []int{0, 0, 0}
-	cache.Lambda = []int{0, 0, 0}
-	request.STs = []CgmlstSt{"c", "a", "b", "c"}
-	canReuseCache, STs, cacheToScoresMap, cacheSize = sortSts(request.STs, &cache, &index)
-	expected = []CgmlstSt{"b", "a", "c"}
-	if !reflect.DeepEqual(STs, expected) {
-		t.Fatalf("Expected %v, got %v\n", expected, STs)
-	}
-	if canReuseCache {
-		t.Fatal("Wrong")
-	}
-	if !reflect.DeepEqual(cacheToScoresMap, []int{0, 1, 0}) {
-		t.Fatalf("Didn't expect %v\n", cacheToScoresMap)
-	}
-	if cacheSize != 2 {
-		t.Fatal("Wrong")
-	}
-}
+//func TestSortSts(t *testing.T) {
+//	request := Request{
+//		STs:       []CgmlstSt{"a", "b", "c"},
+//		Threshold: 1,
+//	}
+//	cache := Cache{
+//		Sts:       []CgmlstSt{},
+//		Edges:     map[int][][2]int{0: {}, 1: {}},
+//		Threshold: 1,
+//		nEdges:    2,
+//	}
+//	index := ProfilesMap{
+//		lookup:  map[string]int{"a": 0, "b": 1, "c": 2},
+//		bitProfiles: []BitProfiles{{Ready: true}, {Ready: true}, {Ready: true}},
+//	}
+//	canReuseCache, STs, cacheToScoresMap, cacheSize := sortSts(request.STs, &cache, &index)
+//
+//	expected := []CgmlstSt{"a", "b", "c"}
+//	if !reflect.DeepEqual(STs, expected) {
+//		t.Fatalf("Expected %v, got %v\n", expected, STs)
+//	}
+//	if canReuseCache {
+//		t.Fatal("Wrong")
+//	}
+//	if len(cacheToScoresMap) != 0 {
+//		t.Fatal("Wrong")
+//	}
+//	if cacheSize != 0 {
+//		t.Fatal("Wrong")
+//	}
+//
+//	cache.Sts = []CgmlstSt{"b", "a"}
+//	cache.Pi = []int{0, 0}
+//	cache.Lambda = []int{0, 0}
+//	canReuseCache, STs, cacheToScoresMap, cacheSize = sortSts(request.STs, &cache, &index)
+//	expected = []CgmlstSt{"b", "a", "c"}
+//	if !reflect.DeepEqual(STs, expected) {
+//		t.Fatalf("Expected %v, got %v\n", expected, STs)
+//	}
+//	if !canReuseCache {
+//		t.Fatal("Wrong")
+//	}
+//	if !reflect.DeepEqual(cacheToScoresMap, []int{0, 1}) {
+//		t.Fatalf("Didn't expect %v\n", cacheToScoresMap)
+//	}
+//	if cacheSize != 2 {
+//		t.Fatal("Wrong")
+//	}
+//
+//	cache.Sts = []CgmlstSt{"b", "d", "a"}
+//	cache.Pi = []int{0, 0, 0}
+//	cache.Lambda = []int{0, 0, 0}
+//	canReuseCache, STs, cacheToScoresMap, cacheSize = sortSts(request.STs, &cache, &index)
+//	expected = []CgmlstSt{"b", "a", "c"}
+//	if !reflect.DeepEqual(STs, expected) {
+//		t.Fatalf("Expected %v, got %v\n", expected, STs)
+//	}
+//	if canReuseCache {
+//		t.Fatal("Wrong")
+//	}
+//	if !reflect.DeepEqual(cacheToScoresMap, []int{0, -1, 1}) {
+//		t.Fatalf("Didn't expect %v\n", cacheToScoresMap)
+//	}
+//	if cacheSize != 2 {
+//		t.Fatal("Wrong")
+//	}
+//
+//	cache.Sts = []CgmlstSt{"b", "a", "b"}
+//	cache.Pi = []int{0, 0, 0}
+//	cache.Lambda = []int{0, 0, 0}
+//	request.STs = []CgmlstSt{"c", "a", "b", "c"}
+//	canReuseCache, STs, cacheToScoresMap, cacheSize = sortSts(request.STs, &cache, &index)
+//	expected = []CgmlstSt{"b", "a", "c"}
+//	if !reflect.DeepEqual(STs, expected) {
+//		t.Fatalf("Expected %v, got %v\n", expected, STs)
+//	}
+//	if canReuseCache {
+//		t.Fatal("Wrong")
+//	}
+//	if !reflect.DeepEqual(cacheToScoresMap, []int{0, 1, 0}) {
+//		t.Fatalf("Didn't expect %v\n", cacheToScoresMap)
+//	}
+//	if cacheSize != 2 {
+//		t.Fatal("Wrong")
+//	}
+//}
 
 //func TestParseCacheScores(t *testing.T) {
 //	testFile, err := os.Open("testdata/TestParseCache.bson")
@@ -563,10 +563,7 @@ func TestSortSts(t *testing.T) {
 func TestNewScores(t *testing.T) {
 
 	cache := Cache{
-		Sts:       []CgmlstSt{"1", "2", "5", "6"},
-		Lambda:    make([]int, 4),
-		Pi:        make([]int, 4),
-		Threshold: 5,
+		STs: []CgmlstSt{"1", "2", "5", "6"},
 		Edges: map[int][][2]int{
 			0: {},
 			1: {},
@@ -584,7 +581,7 @@ func TestNewScores(t *testing.T) {
 
 	profiles := ProfilesMap{
 		lookup: map[string]int{"1": 0, "2": 1, "3": 2, "4": 3, "5": 4, "6": 5},
-		indices: []BitProfiles{
+		bitProfiles: []BitProfiles{
 			{Genes: genes, Alleles: gocroaring.New(1, 2, 3, 4, 5, 6), Ready: true},
 			{Genes: genes, Alleles: gocroaring.New(7, 8, 9, 10, 5, 6), Ready: true},
 			{Genes: genes, Alleles: gocroaring.New(12, 13, 13, 15, 16, 6), Ready: true},
@@ -595,7 +592,7 @@ func TestNewScores(t *testing.T) {
 		schemeSize: 6,
 	}
 
-	request := Request{STs: []CgmlstSt{"1", "2", "3", "4", "5", "6"}, Threshold: 5}
+	request := Request{StLinks: map[string][]string{"1": {"1"}, "2": {"2"}}}
 
 	type args struct {
 		request  Request

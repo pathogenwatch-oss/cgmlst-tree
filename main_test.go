@@ -58,7 +58,7 @@ package main
 //		}
 //	}
 //	doc := <-output
-//	if len(doc.Sts) != 2 {
+//	if len(doc.Genomes) != 2 {
 //		t.Fatal("Expected 2 STs")
 //	}
 //}
@@ -120,7 +120,7 @@ package main
 //		}
 //	}
 //	doc := <-output
-//	if len(doc.Sts) != 3 {
+//	if len(doc.Genomes) != 3 {
 //		t.Fatalf("%+v\n", doc)
 //	}
 //}

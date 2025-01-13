@@ -1,26 +1,30 @@
-FROM golang:1.22.1-alpine as build
+FROM golang:1.22.1 AS build
 
-RUN apk add --no-cache --update gcc g++
+#RUN apk add --no-cache --update gcc g++
 
-COPY bin/go-get.sh /tmp/
+COPY go.mod go.sum *.go /tmp/cgmlst-tree/
 
-COPY go.mod /tmp/clustering/
+#ENV CGO_ENABLED=0
 
-COPY go.sum /tmp/clustering/
+RUN cd /tmp/cgmlst-tree \
+  && go build -o /cgps/cgmlst-tree \
+  && chmod +x /cgps/cgmlst-tree
 
-COPY *.go /tmp/clustering/
+FROM python:3.12 AS prod
 
-#ENV CGO_ENABLED=1
+COPY requirements.txt /cgps/
 
-RUN cd /tmp/clustering \
-  && go build -o /cgps/clustering \
-  && chmod +x /cgps/clustering \
-  && rm -rf /tmp/clustering
+RUN pip install --no-cache-dir -r /cgps/requirements.txt && \
+    pip cache purge
 
-FROM alpine:3.19.1
+COPY --from=build /cgps/cgmlst-tree /usr/local/bin/cgmlst-tree
 
-COPY --from=build /cgps/clustering /cgps/clustering
+COPY fastme /usr/local/bin/
+
+COPY wrap_output.py entrypoint.sh /cgps/
+
+RUN chmod +x /cgps/entrypoint.sh
 
 WORKDIR /cgps
 
-CMD ["/cgps/clustering"]
+ENTRYPOINT ["./entrypoint.sh"]
